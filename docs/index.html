@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scene Reader</title>
+<style>
+  :root {
+    --bg: #f6f1e7; --ink: #1d1a16; --muted: #6f675b; --line: #ddd3c2; --panel: #fffaf0;
+    --accent: #b0601e; --frame: #0c101c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #10131c; --ink: #e9e4d8; --muted: #9aa0b0; --line: #262c3d; --panel: #171c2a; --accent: #f0b250; }
+  }
+  :root[data-theme="dark"] { --bg: #10131c; --ink: #e9e4d8; --muted: #9aa0b0; --line: #262c3d; --panel: #171c2a; --accent: #f0b250; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .bar { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 16px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .bar strong { margin-right: auto; font-size: 15px; }
+  .bar button { font: inherit; font-size: 14px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+  .bar button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  .bar a { font-size: 14px; color: var(--accent); }
+  .wrap { display: grid; grid-template-columns: minmax(0, 620px) minmax(0, 1fr); gap: 48px; max-width: 1240px; margin: 0 auto; padding: 32px 16px 120px; }
+  header.story { grid-column: 1 / -1; max-width: 760px; }
+  header.story h1 { font: 700 clamp(30px, 5vw, 48px)/1.1 Georgia, "Times New Roman", serif; margin: 0 0 8px; }
+  header.story p { color: var(--muted); margin: 0; }
+  article p { font: 20px/1.75 Georgia, "Times New Roman", serif; margin: 0 0 1.4em; padding-left: 14px; border-left: 3px solid transparent; transition: border-color .3s, opacity .3s; }
+  article p.has-scene { border-left-color: var(--line); }
+  article p.active { border-left-color: var(--accent); }
+  body.text-only article p { border-left-color: transparent !important; }
+  .stage { position: sticky; top: 76px; align-self: start; }
+  figure { margin: 0; background: var(--frame); border-radius: 14px; overflow: hidden; box-shadow: 0 18px 50px #0004; }
+  .img { position: relative; aspect-ratio: 3 / 2; }
+  .img img { width: 100%; height: 100%; object-fit: cover; display: block; transition: filter 1.2s ease, opacity .6s ease; }
+  .img.veiled img { filter: blur(22px) brightness(.55) saturate(.6); }
+  .veil { position: absolute; inset: 0; display: none; place-items: center; text-align: center; color: #fff; padding: 20px; font-size: 15px; cursor: pointer; }
+  .img.veiled .veil { display: grid; }
+  .veil span { background: #0009; border: 1px solid #fff4; border-radius: 999px; padding: 8px 16px; }
+  figcaption { color: #d8d2c4; padding: 12px 16px; font-size: 14px; }
+  figcaption b { display: block; color: #fff; font-size: 16px; }
+  .empty { color: var(--muted); font-style: italic; padding: 24px; border: 1px dashed var(--line); border-radius: 14px; }
+  .why { margin-top: 10px; font-size: 13px; color: var(--muted); display: none; }
+  body.debug .why { display: block; }
+  .score { display: none; font: 12px/1.3 ui-monospace, monospace; color: var(--muted); margin: -1.1em 0 1.4em 14px; }
+  body.debug .score { display: block; }
+  .inline-fig { display: none; margin: 0 0 1.4em; }
+  body.text-only .stage, body.text-only .inline-fig { display: none !important; }
+  @media (max-width: 900px) {
+    .bar strong { display: none; }
+    .wrap { grid-template-columns: 1fr; gap: 0; }
+    .stage { display: none; }
+    .inline-fig { display: block; }
+  }
+</style>
+</head>
+<body>
+<div class="bar">
+  <strong id="bar-title">Scene Reader</strong>
+  <button data-mode="guided" aria-pressed="true" title="Pictures fade out as you go, so you start imagining">Guided</button>
+  <button data-mode="all" aria-pressed="false" title="Show every chosen scene right away">Every scene</button>
+  <button data-mode="text" aria-pressed="false" title="No pictures">Text only</button>
+  <button id="debug" aria-pressed="false" title="Show why each scene was picked">Why?</button>
+  <a href="replay/index.html">Chess replay →</a>
+</div>
+<div class="wrap">
+  <header class="story"><h1 id="title"></h1><p id="subtitle"></p></header>
+  <article id="text"></article>
+  <aside class="stage" id="stage"><div class="empty">Start reading. A picture appears only when the story reaches a moment worth seeing.</div></aside>
+</div>
+<script src="story.js"></script>
+<script>
+const S = window.STORY;
+let mode = "guided";
+const revealed = new Set();
+const timers = {};
+
+document.getElementById("title").textContent = S.title;
+document.getElementById("bar-title").textContent = S.title;
+document.getElementById("subtitle").textContent = [S.subtitle, S.era].filter(Boolean).join(" · ");
+document.title = S.title;
+
+const reveals = { instant: "Shown straight away", delayed: "Picture it first: the scene sharpens in a few seconds", on_tap: "Picture it yourself, then tap to compare" };
+
+function figureHTML(p) {
+  const s = p.scene;
+  return `<figure data-i="${p.index}">
+    <div class="img"><img src="${s.image}" alt="${s.title.replace(/"/g, "&quot;")}">
+      <div class="veil"><span>${s.reveal === "on_tap" ? "Imagine this moment first. Tap to see it." : "Picture it…"}</span></div></div>
+    <figcaption><b>${s.title}</b>${s.focus}</figcaption>
+  </figure>
+  <div class="why">${reveals[s.reveal] || ""} · score ${p.score.toFixed(2)} · ${p.reasons.join(" · ")}</div>`;
+}
+
+const article = document.getElementById("text");
+S.paragraphs.forEach(p => {
+  if (p.scene) {
+    const box = document.createElement("div");
+    box.className = "inline-fig"; box.innerHTML = figureHTML(p);
+    article.appendChild(box);
+  }
+  const el = document.createElement("p");
+  el.textContent = p.text; el.dataset.i = p.index;
+  if (p.scene) el.classList.add("has-scene");
+  article.appendChild(el);
+  const sc = document.createElement("div");
+  sc.className = "score";
+  sc.textContent = `#${p.index} score ${p.score.toFixed(2)} (visual ${p.visual.toFixed(2)}, importance ${p.importance.toFixed(2)})` + (p.scene ? `  → scene, ${p.scene.reveal}` : "");
+  article.appendChild(sc);
+});
+
+function applyVeil(fig, p) {
+  const box = fig.querySelector(".img");
+  const r = mode === "all" ? "instant" : p.scene.reveal;
+  clearTimeout(timers[p.index]);
+  if (revealed.has(p.index) || r === "instant") { box.classList.remove("veiled"); return; }
+  box.classList.add("veiled");
+  if (r === "delayed") timers[p.index] = setTimeout(() => { revealed.add(p.index); box.classList.remove("veiled"); }, 3500);
+  box.onclick = () => { revealed.add(p.index); box.classList.remove("veiled"); };
+}
+
+let current = null;
+function show(i) {
+  // the scene for the paragraph being read is the latest scene at or before it
+  let k = i; while (k >= 0 && !S.paragraphs[k].scene) k--;
+  document.querySelectorAll("article p").forEach(el => el.classList.toggle("active", +el.dataset.i === k));
+  if (k < 0 || k === current) return;
+  current = k;
+  const p = S.paragraphs[k];
+  const stage = document.getElementById("stage");
+  stage.innerHTML = figureHTML(p);
+  applyVeil(stage.querySelector("figure"), p);
+}
+
+const io = new IntersectionObserver(entries => {
+  const vis = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+  if (vis.length) show(+vis[0].target.dataset.i);
+}, { rootMargin: "-35% 0px -55% 0px" });
+document.querySelectorAll("article p").forEach(el => io.observe(el));
+
+// inline figures on small screens get the same veil treatment
+const io2 = new IntersectionObserver(entries => entries.forEach(e => {
+  if (!e.isIntersecting || e.target.dataset.seen) return;
+  e.target.dataset.seen = 1;
+  applyVeil(e.target, S.paragraphs[+e.target.dataset.i]);
+}), { threshold: .4 });
+document.querySelectorAll(".inline-fig figure").forEach(f => {
+  if (mode !== "all") f.querySelector(".img").classList.add("veiled");
+  io2.observe(f);
+});
+
+document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => {
+  mode = b.dataset.mode;
+  document.querySelectorAll("[data-mode]").forEach(x => x.setAttribute("aria-pressed", x === b));
+  document.body.classList.toggle("text-only", mode === "text");
+  current = null;
+  document.querySelectorAll(".inline-fig figure").forEach(f => applyVeil(f, S.paragraphs[+f.dataset.i]));
+  const a = document.querySelector("article p.active");
+  if (a) show(+a.dataset.i);
+});
+document.getElementById("debug").onclick = e => {
+  const on = document.body.classList.toggle("debug");
+  e.target.setAttribute("aria-pressed", on);
+};
+</script>
+</body>
+</html>

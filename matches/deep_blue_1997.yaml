@@ -1,0 +1,66 @@
+# Two games from the 1997 rematch, New York.
+# Moves: standard published scores (checked for legality by python-chess on build).
+# Notes: our own narration, keyed by ply (0 = start position, 1 = after White's
+# first move, 2 = after Black's first move, ...). White move N -> ply 2N-1,
+# Black move N -> ply 2N.
+
+title: "Deep Blue vs Kasparov — the 1997 rematch"
+players:
+  white:
+    name: Deep Blue
+    label: IBM supercomputer
+    image: assets/deep_blue.jpg      # optional: drop your own image here
+  black:
+    name: Garry Kasparov
+    label: World Chess Champion
+    image: assets/kasparov.jpg       # optional: drop your own image here
+
+games:
+  - id: game2
+    title: "Game 2 — the move that looked too human"
+    date: "May 4, 1997"
+    result: "1-0"
+    score_before: "Kasparov 1 – Deep Blue 0"
+    score_after: "1 – 1"
+    pgn: >
+      1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 Nf6 5.O-O Be7 6.Re1 b5 7.Bb3 d6 8.c3 O-O
+      9.h3 h6 10.d4 Re8 11.Nbd2 Bf8 12.Nf1 Bd7 13.Ng3 Na5 14.Bc2 c5 15.b3 Nc6
+      16.d5 Ne7 17.Be3 Ng6 18.Qd2 Nh7 19.a4 Nh4 20.Nxh4 Qxh4 21.Qe2 Qd8 22.b4 Qc7
+      23.Rec1 c4 24.Ra3 Rec8 25.Rca1 Qd8 26.f4 Nf6 27.fxe5 dxe5 28.Qf1 Ne8
+      29.Qf2 Nd6 30.Bb6 Qe8 31.R3a2 Be7 32.Bc5 Bf8 33.Nf5 Bxf5 34.exf5 f6
+      35.Bxd6 Bxd6 36.axb5 axb5 37.Be4 Rxa2 38.Qxa2 Qd7 39.Qa7 Rc7 40.Qb6 Rb7
+      41.Ra8+ Kf7 42.Qa6 Qc7 43.Qc6 Qb6+ 44.Kf1 Rb8 45.Ra6
+    notes:
+      0: "May 4, 1997. New York. Kasparov won game one. Today he has the black pieces, and the machine opens with its king's pawn."
+      5: "The Ruy Lopez, one of the oldest openings in chess. Kasparov chooses a solid, slow defence. He wants a long game where raw calculation is not enough."
+      31: "Deep Blue locks the centre with d5. Closed positions like this were supposed to be where computers got lost."
+      51: "f4. The machine opens a second front on the kingside and keeps squeezing."
+      70: "Now the key moment. A typical engine of the 1990s would grab pawns here with the queen. Deep Blue looks at it, and doesn't."
+      71: "36. axb5. It trades on the queenside instead, keeping its grip on the open a-file."
+      73: "37. Be4! A quiet bishop move that wins nothing at once. It simply takes away all of Black's counterplay. Kasparov stares at the board. Computers did not play like this."
+      81: "The rook invades on a8. Kasparov is under heavy pressure, and running out of belief."
+      87: "44. Kf1. Analysts later argued this king move was a mistake. It left a hidden path to a draw by perpetual check."
+      89: "45. Ra6. Kasparov resigns. Afterwards, analysts found that 45...Qe3 might have saved a draw. He had given up a game he did not have to lose, and he began to ask who was really playing."
+    highlights: [71, 73, 87]
+
+  - id: game6
+    title: "Game 6 — nineteen moves to history"
+    date: "May 11, 1997"
+    result: "1-0"
+    score_before: "2½ – 2½"
+    score_after: "Deep Blue 3½ – Kasparov 2½"
+    pgn: >
+      1.e4 c6 2.d4 d5 3.Nc3 dxe4 4.Nxe4 Nd7 5.Ng5 Ngf6 6.Bd3 e6 7.N1f3 h6
+      8.Nxe6 Qe7 9.O-O fxe6 10.Bg6+ Kd8 11.Bf4 b5 12.a4 Bb7 13.Re1 Nd5 14.Bg3 Kc8
+      15.axb5 cxb5 16.Qd3 Bc6 17.Bf5 exf5 18.Rxe7 Bxe7 19.c4
+    notes:
+      0: "May 11, 1997. The last game. The score is level, two and a half each. Kasparov answers with the Caro-Kann."
+      14: "7...h6. In this line it is a known error. Some say Kasparov played it on purpose, betting the machine would not sacrifice. Others say he simply mixed up his moves."
+      15: "8. Nxe6! Deep Blue gives up the knight anyway. The trap was not a trap."
+      18: "Black takes the knight, but the king has lost its shelter for good."
+      20: "Check, and the king has to walk. Black can never castle now."
+      31: "Black is still a piece up, but nothing works together. White's pieces pour in."
+      33: "17. Bf5. Another piece offered. The attack can no longer be stopped."
+      35: "Rook takes queen."
+      37: "19. c4. Kasparov stands up and walks out after just nineteen moves. Deep Blue wins the match, three and a half to two and a half. For the first time, a machine has beaten the world champion in a match."
+    highlights: [15, 33, 37]

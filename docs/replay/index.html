@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deep Blue vs Kasparov replay</title>
+<style>
+  :root {
+    --bg: #0c101c; --panel: #161c2e; --panel-2: #1d2540; --ink: #ece8de; --muted: #96a0b6;
+    --accent: #f0b250; --light: #e8dcc4; --dark: #8a6a4a; --hl-light: #f2d27a; --hl-dark: #c99a3e;
+    --line: #2c3654;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding: 20px 16px 8px; max-width: 1200px; margin: 0 auto; }
+  header h1 { margin: 0; font-size: clamp(20px, 3vw, 30px); }
+  header p { margin: 4px 0 0; color: var(--muted); }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; max-width: 1200px; margin: 12px auto 0; padding: 0 16px; }
+  .tabs button { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer; font: inherit; }
+  .tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
+  main { display: grid; grid-template-columns: minmax(0, 620px) minmax(0, 1fr); gap: 24px; max-width: 1200px; margin: 16px auto 40px; padding: 0 16px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .board { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); aspect-ratio: 1; width: 100%; border-radius: 6px; overflow: hidden; box-shadow: 0 20px 60px #0008; }
+  .sq { position: relative; display: grid; place-items: center; }
+  .sq.l { background: var(--light); } .sq.d { background: var(--dark); }
+  .sq.l.hl { background: var(--hl-light); } .sq.d.hl { background: var(--hl-dark); }
+  .sq.check { box-shadow: inset 0 0 0 4px #e04848, inset 0 0 26px #e04848; }
+  .sq svg { width: 92%; height: 92%; }
+  .sq .co { position: absolute; font-size: 10px; font-weight: 700; opacity: .7; color: #3a2a1a; }
+  .sq .co.f { bottom: 2px; right: 4px; } .sq .co.r { top: 2px; left: 4px; }
+  .controls { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+  .controls button { background: var(--panel-2); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer; font: inherit; min-width: 44px; }
+  .controls button:hover { border-color: var(--accent); }
+  .controls input[type=range] { flex: 1; min-width: 120px; accent-color: var(--accent); }
+  .controls select { background: var(--panel-2); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 7px; font: inherit; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 520px) { .cards { grid-template-columns: 1fr; } }
+  .card > div:last-child { min-width: 0; }
+  .card { display: flex; gap: 12px; align-items: center; background: var(--panel); border: 2px solid var(--line); border-radius: 14px; padding: 10px; min-width: 0; }
+  .card.active { border-color: var(--accent); }
+  .card .pic { width: 72px; height: 72px; flex: none; border-radius: 10px; overflow: hidden; background: #1a2240; }
+  .card .pic img, .card .pic svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .card b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card small { color: var(--muted); display: block; }
+  .card .tm { color: var(--accent); font-size: 13px; font-weight: 700; visibility: hidden; }
+  .card.active .tm { visibility: visible; }
+  .move { font-size: clamp(34px, 6vw, 56px); font-weight: 800; margin: 16px 0 4px; min-height: 1.2em; }
+  .move.key { color: var(--accent); }
+  .strip { color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; }
+  .note { margin-top: 16px; background: var(--panel); border-radius: 14px; padding: 18px 20px; font: 20px/1.55 Georgia, "Times New Roman", serif; min-height: 7em; border-left: 4px solid var(--line); transition: border-color .3s; }
+  .note.fresh { border-left-color: var(--accent); }
+  .note .when { display: block; font: 600 12px/1 system-ui, sans-serif; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 8px; }
+  .meta { color: var(--muted); font-size: 14px; margin-top: 8px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <p>Real moves from the 1997 rematch, replayed with narration at the moments that mattered. Arrow keys step through moves.</p>
+</header>
+<div class="tabs" id="tabs" role="tablist"></div>
+<main>
+  <section>
+    <div class="board" id="board" aria-label="Chess board"></div>
+    <div class="controls">
+      <button id="first" title="Start">⏮</button>
+      <button id="prev" title="Previous move">◀</button>
+      <button id="play" title="Play">▶</button>
+      <button id="next" title="Next move">▶|</button>
+      <button id="last" title="End">⏭</button>
+      <input type="range" id="scrub" min="0" value="0" aria-label="Move">
+      <select id="speed" aria-label="Speed">
+        <option value="1400">Slow</option><option value="800" selected>Normal</option><option value="350">Fast</option>
+      </select>
+      <button id="jump" title="Jump to next narrated moment">Next moment ⟶</button>
+    </div>
+  </section>
+  <section>
+    <div class="cards">
+      <div class="card" id="cw"><div class="pic" data-kind="machine"></div><div><b></b><small></small><span class="tm">to move</span></div></div>
+      <div class="card" id="cb"><div class="pic" data-kind="human"></div><div><b></b><small></small><span class="tm">to move</span></div></div>
+    </div>
+    <div class="move" id="move"></div>
+    <div class="strip" id="strip"></div>
+    <div class="note" id="note"></div>
+    <p class="meta" id="meta"></p>
+    <p class="meta"><a href="../index.html">← Read the full story</a></p>
+  </section>
+</main>
+<script src="match.js"></script>
+<script>
+const M = window.MATCH;
+const FILES = "abcdefgh";
+const FALLBACK = {
+  machine: `<svg viewBox="0 0 100 100"><defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#141a30"/><stop offset="1" stop-color="#3a3a70"/></linearGradient></defs><rect width="100" height="100" fill="url(#g1)"/><rect x="20" y="18" width="26" height="72" fill="#0a0c16" stroke="#5a96ff"/><rect x="54" y="18" width="26" height="72" fill="#0a0c16" stroke="#5a96ff"/><rect x="23" y="22" width="20" height="6" fill="#2858d0"/><rect x="57" y="22" width="20" height="6" fill="#2858d0"/>${[...Array(16)].map((_,i)=>`<circle cx="${(i%2?60:26)+(i*7)%14}" cy="${36+(i*11)%48}" r="1.6" fill="${['#5ac8ff','#ffbe50','#78ffa0'][i%3]}"/>`).join("")}</svg>`,
+  human: `<svg viewBox="0 0 100 100"><defs><linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#141a30"/><stop offset="1" stop-color="#3a3a70"/></linearGradient></defs><rect width="100" height="100" fill="url(#g2)"/><circle cx="50" cy="36" r="16" fill="#06060c"/><rect x="16" y="54" width="68" height="60" rx="24" fill="#06060c"/></svg>`,
+};
+
+let game = M.games[0], ply = 0, timer = null;
+
+function pic(el, player) {
+  const kind = el.dataset.kind;
+  el.innerHTML = "";
+  if (player.image) {
+    const img = new Image();
+    img.alt = player.name;
+    img.onerror = () => { el.innerHTML = FALLBACK[kind]; };
+    img.src = player.image;
+    el.appendChild(img);
+  } else el.innerHTML = FALLBACK[kind];
+}
+
+function setupCards() {
+  for (const [id, side] of [["cw", "white"], ["cb", "black"]]) {
+    const c = document.getElementById(id), p = M.players[side];
+    c.querySelector("b").textContent = p.name;
+    c.querySelector("small").textContent = `${side === "white" ? "White" : "Black"} · ${p.label}`;
+    pic(c.querySelector(".pic"), p);
+  }
+}
+
+function parseFen(fen) {
+  const rows = fen.split(" ")[0].split("/"), out = {};
+  rows.forEach((row, r) => {
+    let f = 0;
+    for (const ch of row) {
+      if (/\d/.test(ch)) f += +ch;
+      else { out[FILES[f] + (8 - r)] = ch; f++; }
+    }
+  });
+  return out;
+}
+
+function kingInCheck(p) {
+  if (!p.check) return null;
+  const turn = p.fen.split(" ")[1];
+  const pos = parseFen(p.fen);
+  return Object.keys(pos).find(sq => pos[sq] === (turn === "w" ? "K" : "k"));
+}
+
+function render() {
+  const p = game.plies[ply];
+  const pos = parseFen(p.fen);
+  const checkSq = kingInCheck(p);
+  const board = document.getElementById("board");
+  board.innerHTML = "";
+  for (let r = 8; r >= 1; r--) for (let f = 0; f < 8; f++) {
+    const sq = FILES[f] + r, d = document.createElement("div");
+    d.className = "sq " + ((f + r) % 2 ? "l" : "d");
+    if (sq === p.from || sq === p.to) d.classList.add("hl");
+    if (sq === checkSq) d.classList.add("check");
+    if (pos[sq]) d.innerHTML = M.pieces[pos[sq]];
+    if (r === 1) d.insertAdjacentHTML("beforeend", `<span class="co f">${FILES[f]}</span>`);
+    if (f === 0) d.insertAdjacentHTML("beforeend", `<span class="co r">${r}</span>`);
+    board.appendChild(d);
+  }
+  const key = (game.highlights || []).includes(ply);
+  const mv = document.getElementById("move");
+  mv.textContent = p.label ? p.label + (p.check ? " +" : "") : "Start";
+  mv.classList.toggle("key", key);
+  document.getElementById("strip").textContent = game.plies.slice(Math.max(1, ply - 7), ply + 1).map(q => q.label).join("   ");
+
+  // narration: the latest note at or before this move
+  let n = ply; while (n > 0 && !game.plies[n].note) n--;
+  const note = document.getElementById("note");
+  const np = game.plies[n];
+  note.innerHTML = np.note ? `<span class="when">${np.label ? "After " + np.label : game.date}</span>${np.note}` : "";
+  note.classList.toggle("fresh", n === ply && !!np.note);
+
+  const whiteToMove = p.fen.split(" ")[1] === "w";
+  document.getElementById("cw").classList.toggle("active", whiteToMove);
+  document.getElementById("cb").classList.toggle("active", !whiteToMove);
+  const s = document.getElementById("scrub"); s.max = game.plies.length - 1; s.value = ply;
+  const done = ply === game.plies.length - 1;
+  document.getElementById("meta").textContent = done
+    ? `Result ${game.result} · match score: ${game.score_after}`
+    : `${game.date} · New York · score before this game: ${game.score_before}`;
+}
+
+function go(n) { ply = Math.max(0, Math.min(game.plies.length - 1, n)); render(); }
+function stop() { clearInterval(timer); timer = null; document.getElementById("play").textContent = "▶"; }
+function play() {
+  if (timer) return stop();
+  if (ply === game.plies.length - 1) go(0);
+  document.getElementById("play").textContent = "❚❚";
+  const tick = () => {
+    if (ply >= game.plies.length - 1) return stop();
+    go(ply + 1);
+    // linger on narrated moves so they can be read
+    if (game.plies[ply].note) { clearInterval(timer); timer = setTimeout(() => { timer = setInterval(tick, +speed.value); tick(); }, Math.max(3500, game.plies[ply].note.split(" ").length * 330)); }
+  };
+  timer = setInterval(tick, +speed.value);
+}
+
+function selectGame(i) {
+  stop(); game = M.games[i]; ply = 0;
+  document.querySelectorAll(".tabs button").forEach((b, j) => b.setAttribute("aria-selected", i === j));
+  render();
+}
+
+document.getElementById("title").textContent = M.title;
+M.games.forEach((g, i) => {
+  const b = document.createElement("button");
+  b.role = "tab"; b.textContent = g.title; b.onclick = () => selectGame(i);
+  document.getElementById("tabs").appendChild(b);
+});
+const speed = document.getElementById("speed");
+document.getElementById("first").onclick = () => { stop(); go(0); };
+document.getElementById("prev").onclick = () => { stop(); go(ply - 1); };
+document.getElementById("next").onclick = () => { stop(); go(ply + 1); };
+document.getElementById("last").onclick = () => { stop(); go(game.plies.length - 1); };
+document.getElementById("play").onclick = play;
+document.getElementById("scrub").oninput = e => { stop(); go(+e.target.value); };
+document.getElementById("jump").onclick = () => {
+  stop();
+  const nxt = game.plies.findIndex((q, i) => i > ply && q.note);
+  go(nxt === -1 ? 0 : nxt);
+};
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowRight") { stop(); go(ply + 1); }
+  if (e.key === "ArrowLeft") { stop(); go(ply - 1); }
+  if (e.key === " ") { e.preventDefault(); play(); }
+});
+setupCards();
+selectGame(0);
+</script>
+</body>
+</html>
