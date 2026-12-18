@@ -80,11 +80,14 @@ def main(argv=None):
     r = sub.add_parser("replay", help="build the interactive chess replay page for a match file")
     r.add_argument("match")
     r.add_argument("--out", default="docs/replay")
-    v = sub.add_parser("video", help="render the narrated chess replay as an MP4 (+ .srt captions)")
+    v = sub.add_parser("video", help="render the narrated chess replay as an MP4 with a spoken voice")
     v.add_argument("match")
     v.add_argument("--out", default="out/replay.mp4")
-    v.add_argument("--quiet-move", type=float, default=0.55, help="seconds per un-narrated move")
+    v.add_argument("--quiet-move", type=float, default=0.6, help="seconds per un-narrated move")
     v.add_argument("--preview", action="store_true", help="narrated moves only (fast check)")
+    v.add_argument("--voice", default="af_heart", help="Kokoro voice, e.g. af_heart, am_michael, bm_george")
+    v.add_argument("--speed", type=float, default=0.94, help="speaking speed (1.0 = default)")
+    v.add_argument("--no-voice", action="store_true", help="render without narration audio")
     a = ap.parse_args(argv)
     if a.cmd == "build":
         build(a.story, a.out, a.backend, a.scorer, a.start_density, a.end_density, a.min_gap, a.peaks,
@@ -93,8 +96,8 @@ def main(argv=None):
         from .replay import build_replay
         build_replay(a.match, a.out)
     elif a.cmd == "video":
-        from .replay import build_video
-        build_video(a.match, a.out, a.quiet_move, a.preview)
+        from .video import build_video
+        build_video(a.match, a.out, a.quiet_move, a.preview, a.voice, a.speed, not a.no_voice)
 
 
 if __name__ == "__main__":

@@ -23,7 +23,9 @@ with narration, and a script that renders it all as a video.
 | `web/index.html` | The reader: Guided / Every scene / Text only, plus a "Why?" view of the scores |
 | `matches/deep_blue_1997.yaml` | 1997 Game 2 and Game 6: real moves + narration keyed to moves |
 | `web/replay.html` | Interactive chess board replay |
-| `scene_reader/replay.py` | Replay builder and MP4 renderer (board + player cards + captions) |
+| `scene_reader/replay.py` | Replay data builder (moves checked with python-chess) |
+| `scene_reader/video.py`, `tts.py` | Video renderer and narrator voice |
+| `scene_reader/portraits.py` | The drawn player illustrations |
 
 ## Quick start
 
@@ -36,7 +38,7 @@ python -m scene_reader build stories/deep_blue.md --out docs
 # 2. the chess replay page
 python -m scene_reader replay matches/deep_blue_1997.yaml --out docs/replay
 
-# 3. the video (needs ffmpeg) -> out/deep_blue_1997.mp4 + .srt + narration script
+# 3. the narrated video (needs ffmpeg + kokoro-onnx) -> out/deep_blue_1997.mp4
 python -m scene_reader video matches/deep_blue_1997.yaml --out out/deep_blue_1997.mp4
 
 open docs/index.html
@@ -61,23 +63,29 @@ python -m scene_reader build stories/deep_blue.md --backend diffusers
 
 Tune the pacing: `--start-density 0.7 --end-density 0.1 --peaks 3 --min-score 0.25`.
 
-## Player photos
+## Players
 
-The replay and the video show drawn stand-ins for both players. To use real photos, put your own
-files at `assets/deep_blue.jpg` and `assets/kasparov.jpg` (square crops work best) and rebuild.
-Use images you have the rights to, and keep the licence and credit next to them (for example in
-`assets/CREDITS.md`).
+Both players are original illustrations drawn in code (`scene_reader/portraits.py`), so there is no
+photo licensing to worry about. Regenerate them with `python -m scene_reader.portraits assets`, or
+replace `assets/kasparov.png` / `assets/deep_blue.png` with your own images.
 
 ## Video
 
-`out/` is not committed. The render writes:
+```bash
+pip install kokoro-onnx soundfile        # the narrator voice, runs on CPU
+python -m scene_reader video matches/deep_blue_1997.yaml --out out/deep_blue_1997.mp4
+```
 
-- `deep_blue_1997.mp4` — 1080p, ~4 min, captions burnt in
-- `deep_blue_1997.srt` — subtitles, if you'd rather upload captions separately
-- `deep_blue_1997.narration.txt` — the voice-over script with timestamps; record it and mux it in with
-  `ffmpeg -i deep_blue_1997.mp4 -i voice.m4a -map 0:v -map 1:a -c:v copy -shortest final.mp4`
+- 1080p, players above (Black) and below (White) the board, a hand-filled scoresheet, no captions.
+- Narration is spoken by [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) (Apache-2.0), voice
+  `af_heart` by default. Try `--voice am_michael`, `--voice bm_george`, or `--speed 0.9`.
+  The model (~350 MB) downloads once to `~/.cache/scene_reader/kokoro`.
+- The spoken script lives in `matches/deep_blue_1997.yaml` (`intro`, per-game `intro`, `notes`, `outro`).
+  Each still holds exactly as long as its line takes to say.
+- Also writes `out/deep_blue_1997.script.txt` with timestamps.
+- `--preview` renders only the narrated moves; `--no-voice` skips the audio.
 
-`--preview` renders only the narrated moves for a quick check.
+`out/` is not committed.
 
 ## Notes
 

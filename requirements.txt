@@ -2,6 +2,10 @@ pyyaml>=6
 Pillow>=10
 chess>=1.10
 cairosvg>=2.7
+numpy
+# video narration
+kokoro-onnx
+soundfile
 # optional
 # anthropic      # --scorer llm
 # openai         # --backend openai
